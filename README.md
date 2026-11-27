@@ -70,7 +70,7 @@ Download from the [**latest release**](https://github.com/ShayorForYou/fps_viewe
 | File | Best for |
 |---|---|
 | **`FpsViewer-Setup-x64.exe`** (recommended) | Everyday use. Installs to Program Files, adds a Start menu entry, **opens without a UAC prompt** and can **start with Windows**. Uninstall from *Settings → Apps*. |
-| `FpsViewer-x64.exe` | Portable. Nothing to install; just run it. It asks for administrator rights each time it opens and can't start with Windows. |
+| `FpsViewer-x64.exe` | Portable. Nothing to install; just run it. It asks for administrator rights each time it opens and it starts with Windows if enabled from app settings. |
 
 **Requirements:** 64-bit Windows 10 or 11.
 
