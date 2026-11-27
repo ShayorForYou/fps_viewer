@@ -16,13 +16,21 @@ pub const NEUTRAL: u32 = rgb(0xF5F7FA);
 pub const IDLE: u32 = rgb(0x8A93A6);
 
 const MUTED: u32 = 0x8FFF_FFFF;
-const FAINT: u32 = 0x5CFF_FFFF;
-const VALUE: u32 = 0xEDFF_FFFF;
-const VALUE_COMPACT: u32 = 0xE6FF_FFFF;
+const FAINT: u32 = 0x70FF_FFFF;
+/// Metric labels ("FPS", "CPU") — readable, but a step below the numbers.
+const LABEL: u32 = 0xA6FF_FFFF;
+const VALUE: u32 = 0xF2FF_FFFF;
+const TRACK: u32 = 0x1FFF_FFFF;
+
+/// Load (0‥1) at which CPU / RAM turn amber, then red.
+const LOAD_WARN: f32 = 0.75;
+const LOAD_HIGH: f32 = 0.9;
 
 /// Everything the overlay renders.
 pub struct OverlayModel {
     pub fps_text: String,
+    /// Average frame time implied by the FPS, ms.
+    pub frame_text: String,
     /// Whole-PC CPU busy %.
     pub cpu_text: String,
     /// Whole-PC memory in use, GB.
@@ -30,6 +38,11 @@ pub struct OverlayModel {
     /// The muted tail after the RAM figure — "/ 16 GB". Rebuilt only when the total changes.
     pub ram_unit: String,
     ram_total: i64,
+    /// CPU / RAM load, 0‥1; negative = unknown.
+    pub cpu_load: f32,
+    pub ram_load: f32,
+    /// Color CPU / RAM by load the way FPS is colored by performance.
+    pub color_load: bool,
     pub app_name: String,
     pub fps_color: u32,
     pub graph: [f32; GRAPH_POINTS],
@@ -51,10 +64,14 @@ impl OverlayModel {
     pub fn new(app_name: &str) -> Self {
         OverlayModel {
             fps_text: "--".into(),
+            frame_text: "--".into(),
             cpu_text: "--".into(),
             ram_text: "--".into(),
             ram_unit: "GB".into(),
             ram_total: -1,
+            cpu_load: -1.0,
+            ram_load: -1.0,
+            color_load: true,
             app_name: app_name.into(),
             fps_color: IDLE,
             graph: [0.0; GRAPH_POINTS],
@@ -84,11 +101,14 @@ impl OverlayModel {
     pub fn apply_stats(&mut self, st: &FrameStats, target_fps: f64, color_by_performance: bool) {
         let target = if target_fps > 0.0 { target_fps } else { 60.0 };
         self.target_ms = 1000.0 / target;
+        self.color_load = color_by_performance;
 
         if !st.active {
             self.active = false;
             self.fps_text.clear();
             self.fps_text.push_str("--");
+            self.frame_text.clear();
+            self.frame_text.push_str("--");
             self.fps_color = IDLE;
             self.graph_len = 0;
             self.source = "";
@@ -97,6 +117,12 @@ impl OverlayModel {
 
         self.active = true;
         set_int(&mut self.fps_text, st.fps);
+        self.frame_text.clear();
+        if st.fps > 0.0 {
+            let _ = write!(self.frame_text, "{:.1}", 1000.0 / st.fps);
+        } else {
+            self.frame_text.push_str("--");
+        }
         self.fps_color = if !color_by_performance {
             NEUTRAL
         } else {
@@ -118,10 +144,17 @@ impl OverlayModel {
     pub fn apply_system(&mut self, load: &Load) {
         if load.cpu >= 0.0 {
             set_int(&mut self.cpu_text, load.cpu);
+            self.cpu_load = (load.cpu / 100.0).clamp(0.0, 1.0) as f32;
         } else {
             self.cpu_text.clear();
             self.cpu_text.push_str("--");
+            self.cpu_load = -1.0;
         }
+        self.ram_load = if load.ram_used_gb >= 0.0 && load.ram_total_gb > 0.0 {
+            (load.ram_used_gb / load.ram_total_gb).clamp(0.0, 1.0) as f32
+        } else {
+            -1.0
+        };
         self.ram_text.clear();
         if load.ram_used_gb >= 0.0 {
             let _ = write!(self.ram_text, "{:.1}", load.ram_used_gb);
@@ -138,6 +171,28 @@ impl OverlayModel {
             } else {
                 self.ram_unit.push_str("GB");
             }
+        }
+    }
+
+    /// Load-bar color: green / amber / red, or plain when coloring is off or the load unknown.
+    fn load_color(&self, load: f32) -> u32 {
+        if !self.color_load || load < 0.0 {
+            0x99FF_FFFF
+        } else if load >= LOAD_HIGH {
+            BAD
+        } else if load >= LOAD_WARN {
+            OK
+        } else {
+            GOOD
+        }
+    }
+
+    /// Number color: stays white until the load is worth noticing.
+    fn load_value_color(&self, load: f32) -> u32 {
+        if self.color_load && load >= LOAD_WARN {
+            self.load_color(load)
+        } else {
+            VALUE
         }
     }
 
@@ -205,13 +260,48 @@ fn accent_dot(p: &mut Paint, m: &OverlayModel, cx: f32, cy: f32, radius: f32) {
 
 // ───────────────────────── one visual language ─────────────────────────
 
-/// One reading, drawn the same way everywhere: a semibold number (with an optional smaller,
-/// muted unit) and a small bold label on the same baseline — "60 FPS", "34% CPU", "9.1 / 16 GB RAM".
-struct Metric {
-    value: Text,
-    label: Text,
+/// A number with an optional smaller, muted unit — "34%", "9.1 / 16 GB", "6.9 ms".
+struct Number {
+    text: Text,
     /// Where the unit starts and how long it is (UTF-16 units).
     unit_at: Option<(u32, u32)>,
+}
+
+impl Number {
+    fn new(g: &Gfx, value: &str, unit: &str, size: f32) -> Number {
+        if unit.is_empty() || value == "--" {
+            return Number { text: g.text(value, Font::Number, size, SEMIBOLD), unit_at: None };
+        }
+        let sep = if unit == "%" { "" } else { "\u{2009}" }; // thin space before "GB" / "/ 16 GB"
+        let at = value.encode_utf16().count() as u32;
+        let t = g.text(&format!("{value}{sep}{unit}"), Font::Number, size, SEMIBOLD);
+        let len = (sep.encode_utf16().count() + unit.encode_utf16().count()) as u32;
+        t.style_range(at, len, Some((size * 0.62).round()), None);
+        Number { text: t.remeasure(), unit_at: Some((at, len)) }
+    }
+
+    fn w(&self) -> f32 {
+        self.text.w
+    }
+    fn baseline(&self) -> f32 {
+        self.text.baseline()
+    }
+
+    /// Draws with its baseline at `base`.
+    fn draw(&self, p: &mut Paint, x: f32, base: f32, color: u32) {
+        if let Some((at, len)) = self.unit_at {
+            let muted = p.effect(MUTED);
+            self.text.color_range(at, len, &muted);
+        }
+        p.text(&self.text, x, base - self.baseline(), color);
+    }
+}
+
+/// One reading, drawn the same way everywhere: a number and a small bold label on the same
+/// baseline — "60 FPS", "34% CPU", "9.1 / 16 GB RAM".
+struct Metric {
+    value: Number,
+    label: Text,
     gap: f32,
     /// Width floor so the card doesn't twitch as digits change (0 = none).
     min_w: f32,
@@ -222,25 +312,13 @@ impl Metric {
     fn new(g: &Gfx, value: &str, unit: &str, label: &str, size: f32, label_size: f32, reserve: &str) -> Metric {
         let gap = (size * 0.15).max(4.0).round();
         let label = g.text(label, Font::Ui, label_size, BOLD);
-        let (value, unit_at) = Self::number(g, value, unit, size);
-        let min_w = if reserve.is_empty() { 0.0 } else { Self::number(g, reserve, unit, size).0.w + gap + label.w };
-        Metric { value, label, unit_at, gap, min_w }
-    }
-
-    fn number(g: &Gfx, value: &str, unit: &str, size: f32) -> (Text, Option<(u32, u32)>) {
-        if unit.is_empty() || value == "--" {
-            return (g.text(value, Font::Number, size, SEMIBOLD), None);
-        }
-        let sep = if unit == "%" { "" } else { "\u{2009}" }; // thin space before "GB" / "/ 16 GB"
-        let at = value.encode_utf16().count() as u32;
-        let t = g.text(&format!("{value}{sep}{unit}"), Font::Number, size, SEMIBOLD);
-        let len = (sep.encode_utf16().count() + unit.encode_utf16().count()) as u32;
-        t.style_range(at, len, Some((size * 0.62).round()), None);
-        (t.remeasure(), Some((at, len)))
+        let value = Number::new(g, value, unit, size);
+        let min_w = if reserve.is_empty() { 0.0 } else { Number::new(g, reserve, unit, size).w() + gap + label.w };
+        Metric { value, label, gap, min_w }
     }
 
     fn w(&self) -> f32 {
-        (self.value.w + self.gap + self.label.w).max(self.min_w).ceil()
+        (self.value.w() + self.gap + self.label.w).max(self.min_w).ceil()
     }
     /// Top of the metric → its baseline.
     fn ascent(&self) -> f32 {
@@ -248,26 +326,33 @@ impl Metric {
     }
     /// Baseline → bottom of the metric.
     fn descent(&self) -> f32 {
-        (self.value.h - self.value.baseline()).max(self.label.h - self.label.baseline())
+        (self.value.text.h - self.value.baseline()).max(self.label.h - self.label.baseline())
     }
 
     /// Draws with the shared baseline at `base`.
     fn draw(&self, p: &mut Paint, x: f32, base: f32, color: u32) {
-        if let Some((at, len)) = self.unit_at {
-            let muted = p.effect(MUTED);
-            self.value.color_range(at, len, &muted);
-        }
-        p.text(&self.value, x, base - self.value.baseline(), color);
-        p.text(&self.label, x + self.value.w + self.gap, base - self.label.baseline(), FAINT);
+        self.value.draw(p, x, base, color);
+        p.text(&self.label, x + self.value.w() + self.gap, base - self.label.baseline(), LABEL);
+    }
+}
+
+/// A thin rounded load bar: a faint track with `load` (0‥1) of it filled.
+fn load_bar(p: &mut Paint, r: Rect, load: f32, color: u32) {
+    p.fill_round(r, r.h / 2.0, TRACK);
+    if load > 0.0 {
+        let w = (r.w * load.min(1.0)).max(r.h);
+        p.fill_round(Rect::new(r.x, r.y, w, r.h), r.h / 2.0, color);
     }
 }
 
 // ───────────────────────── Detailed ─────────────────────────
 
 fn detailed(g: &Gfx, mut paint: Option<&mut Paint>, m: &OverlayModel) -> (f32, f32, f32) {
-    const W: f32 = 214.0;
+    const W: f32 = 226.0;
     const PAD_L: f32 = 14.0;
     const INNER: f32 = W - 28.0;
+    const COL_GAP: f32 = 16.0;
+    const COL_W: f32 = (INNER - COL_GAP) / 2.0;
     let mut y = 11.0;
 
     let app_row = if m.show_app_name {
@@ -282,24 +367,30 @@ fn detailed(g: &Gfx, mut paint: Option<&mut Paint>, m: &OverlayModel) -> (f32, f
         None
     };
 
-    // Hero: FPS.
+    // Hero: FPS, with the frame time it works out to right-aligned on the same baseline.
     let fps = Metric::new(g, &m.fps_text, "", "FPS", 40.0, 11.0, "");
+    let frame = Number::new(g, &m.frame_text, "ms", 15.0);
     let fps_base = y + fps.ascent();
     y += fps.ascent() + fps.descent();
 
-    // Hairline, then CPU and RAM side by side — the same shape as FPS, one size down.
+    // Hairline, then CPU and RAM as two equal columns: label, number, load bar.
     y += 6.0;
     let rule_y = y;
-    y += 9.0;
-    let cpu = Metric::new(g, &m.cpu_text, "%", "CPU", 17.0, 9.5, "");
-    let ram = Metric::new(g, &m.ram_text, &m.ram_unit, "RAM", 17.0, 9.5, "");
-    let ascent = cpu.ascent().max(ram.ascent());
-    let sys_base = y + ascent;
-    y += ascent + cpu.descent().max(ram.descent());
+    y += 10.0;
+    let cpu_label = g.text("CPU", Font::Ui, 9.0, BOLD);
+    let ram_label = g.text("RAM", Font::Ui, 9.0, BOLD);
+    let label_y = y;
+    y += cpu_label.h;
+    let cpu = Number::new(g, &m.cpu_text, "%", 18.0);
+    let ram = Number::new(g, &m.ram_text, &m.ram_unit, 18.0);
+    let sys_base = y + cpu.baseline().max(ram.baseline());
+    y = sys_base + 6.0;
+    let bar_y = y;
+    y += 3.0;
 
     // Graph, with a one-line legend: time span · dashed target line · red spike dots.
     let graph = if m.show_graph {
-        y += 12.0;
+        y += 13.0;
         let span = g.text("LAST 4 SECONDS", Font::Ui, 8.5, SEMIBOLD);
         let target = g.text("TARGET", Font::Ui, 8.5, SEMIBOLD);
         let spike = g.text("SPIKE", Font::Ui, 8.5, SEMIBOLD);
@@ -325,10 +416,15 @@ fn detailed(g: &Gfx, mut paint: Option<&mut Paint>, m: &OverlayModel) -> (f32, f
         }
 
         fps.draw(p, PAD_L, fps_base, m.fps_color);
-        p.fill_rect(Rect::new(PAD_L, rule_y, INNER, 1.0), 0x14FF_FFFF);
-        cpu.draw(p, PAD_L, sys_base, VALUE);
-        // Right-aligned so "12.3 / 32 GB RAM" always fits, flush with the card's right edge.
-        ram.draw(p, W - PAD_L - ram.w(), sys_base, VALUE);
+        frame.draw(p, W - PAD_L - frame.w(), fps_base, MUTED);
+        p.fill_rect(Rect::new(PAD_L, rule_y, INNER, 1.0), 0x1FFF_FFFF);
+
+        let cols = [(PAD_L, &cpu_label, &cpu, m.cpu_load), (PAD_L + COL_W + COL_GAP, &ram_label, &ram, m.ram_load)];
+        for (x, label, value, load) in cols {
+            p.text(label, x, label_y, LABEL);
+            value.draw(p, x, sys_base, m.load_value_color(load));
+            load_bar(p, Rect::new(x, bar_y, COL_W, 3.0), load, m.load_color(load));
+        }
 
         if let Some((r, ly, span, target, spike)) = &graph {
             p.text(span, PAD_L, *ly, FAINT);
@@ -381,7 +477,12 @@ fn compact(g: &Gfx, paint: Option<&mut Paint>, m: &OverlayModel) -> (f32, f32, f
                 p.fill_rect(Rect::new(x, (mid - 8.0).round(), 1.0, 16.0), 0x26FF_FFFF);
                 x += 1.0 + SEP;
             }
-            metric.draw(p, x, base, if i == 0 { m.fps_color } else { VALUE_COMPACT });
+            let color = match i {
+                0 => m.fps_color,
+                1 => m.load_value_color(m.cpu_load),
+                _ => m.load_value_color(m.ram_load),
+            };
+            metric.draw(p, x, base, color);
             x += metric.w();
         }
     }

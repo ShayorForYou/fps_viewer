@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.png" width="96" height="96" alt="FPS Viewer icon">
+<img src="docs/cover.png" width="100%" alt="FPS Viewer: the Detailed and Compact overlays over a game, showing 144 FPS, CPU and RAM">
 
 # FPS Viewer
 
@@ -22,6 +22,8 @@ Accurate FPS, CPU and memory in a small glassy card: no injection, no bloat, abo
 
 ### Three overlay styles
 
+<img src="docs/styles.png" width="100%" alt="The Minimal, Compact and Detailed overlay styles side by side">
+
 | Style | Shows |
 |---|---|
 | **Minimal** | FPS, nothing else |
@@ -36,6 +38,9 @@ Switch styles instantly with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>.
 - DirectX 9, 10, 11 and 12 out of the box. Vulkan and OpenGL with one switch.
 
 ### Readable at a glance
+
+<img src="docs/colors.png" width="100%" alt="Compact overlays in green at 138 FPS, amber at 94 FPS and red at 47 FPS">
+
 - **Colors that mean something:** green at 90 % of your target frame rate or better, amber above 50 %, red below. *Auto* targets your monitor's refresh rate.
 - **Whole-PC CPU and memory,** with RAM shown as used of total, for example *9.1 / 16 GB*.
 - **Frame-time graph:** a flat line is smooth; red dots are stutters.
@@ -45,6 +50,8 @@ Switch styles instantly with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>.
 - Five accent themes: Aurora, Mint, Sunset, Ocean, Mono.
 - Size from 60 to 200 % and opacity from 30 to 100 %.
 - Optionally hidden from screenshots, recordings and streams.
+
+<img src="docs/themes.png" width="100%" alt="The Detailed overlay in each of the five accent themes">
 
 ### Light on your PC
 - About 0.5 MB, with no runtime to install.

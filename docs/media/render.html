@@ -1,0 +1,323 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>FPS Viewer — README media</title>
+<!--
+  Source for the README images in docs/. Layout, sizes and colors mirror
+  fps-viewer-rs/src/overlay_draw.rs. Regenerate with docs/media/render.ps1.
+-->
+<style>
+  :root {
+    --good: #34D399; --ok: #FBBF24; --bad: #FB7185; --neutral: #F5F7FA;
+    --muted: rgba(255,255,255,.56); --faint: rgba(255,255,255,.44);
+    --label: rgba(255,255,255,.65); --value: rgba(255,255,255,.95);
+    --track: rgba(255,255,255,.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: transparent; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #F2F4F8; -webkit-font-smoothing: antialiased; }
+  .num { font-family: Bahnschrift, "Segoe UI", sans-serif; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .view { display: none; }
+  .view.on { display: block; }
+
+  /* ───── overlay card (one DIP = 1 CSS px; scaled with --k) ───── */
+  .card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(21,23,29,.92), rgba(12,13,18,.90));
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    transform-origin: top left;
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08) 50%, rgba(255,255,255,.04));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude;
+  }
+  .dot { display: inline-block; border-radius: 50%; flex: none; }
+  .unit { color: var(--muted); }
+
+  .detailed { width: 226px; padding: 11px 14px 12px; }
+  .detailed .app { display: flex; align-items: center; height: 15px; margin-bottom: 2px; }
+  .detailed .app .dot { width: 6px; height: 6px; margin: 0 7px 0 0; }
+  .detailed .app .name { font-size: 11px; font-weight: 600; color: var(--muted); flex: 1; white-space: nowrap; }
+  .detailed .app .src { font-size: 9px; font-weight: 600; color: var(--faint); }
+  .detailed .hero { display: flex; align-items: baseline; justify-content: space-between; line-height: 1; height: 44px; padding-top: 4px; }
+  .detailed .hero .fps { font-size: 40px; }
+  .detailed .hero .lbl { font-size: 11px; font-weight: 700; color: var(--label); margin-left: 6px; }
+  .detailed .hero .ft { font-size: 15px; color: var(--muted); }
+  .detailed .hero .ft .unit { font-size: 9px; }
+  .detailed .rule { height: 1px; background: rgba(255,255,255,.12); margin: 6px 0 10px; }
+  .detailed .sys { display: flex; gap: 16px; }
+  .detailed .col { flex: 1; }
+  .detailed .col .lbl { font-size: 9px; font-weight: 700; color: var(--label); line-height: 12px; }
+  .detailed .col .v { font-size: 18px; line-height: 21px; }
+  .detailed .col .v .unit { font-size: 11px; }
+  .bar { height: 3px; border-radius: 2px; background: var(--track); margin-top: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; }
+  .detailed .legend { display: flex; align-items: center; margin-top: 13px; font-size: 8.5px; font-weight: 600; color: var(--faint); letter-spacing: .02em; line-height: 12px; }
+  .detailed .legend .sp { flex: 1; }
+  .detailed .legend .dash { width: 10px; border-top: 1px dashed rgba(255,255,255,.4); margin-right: 4px; }
+  .detailed .legend .red { width: 4px; height: 4px; border-radius: 50%; background: var(--bad); margin: 0 4px 0 10px; }
+  .detailed svg { display: block; margin-top: 4px; overflow: visible; }
+
+  .compact { display: inline-flex; align-items: baseline; padding: 7px 14px 7px 12px; border-radius: 12px; white-space: nowrap; line-height: 1; }
+  .compact .dot { width: 6px; height: 6px; margin-right: 9px; align-self: center; }
+  .compact .m { display: inline-flex; align-items: baseline; }
+  .compact .f { font-size: 21px; }
+  .compact .s { font-size: 15px; }
+  .compact .s .unit { font-size: 9px; }
+  .compact .lbl { font-weight: 700; color: var(--label); margin-left: 4px; }
+  .compact .lf { font-size: 9.5px; }
+  .compact .ls { font-size: 8.5px; }
+  .compact .sep { width: 1px; height: 16px; background: rgba(255,255,255,.15); margin: 0 12px; align-self: center; }
+
+  .minimal { display: inline-flex; align-items: baseline; padding: 3px 11px 3px 9px; border-radius: 10px; line-height: 1.25; }
+  .minimal .dot { width: 7px; height: 7px; margin-right: 7px; align-self: center; }
+  .minimal .f { font-size: 17px; color: #fff; }
+  .minimal .lbl { font-size: 8.5px; font-weight: 700; color: var(--label); margin-left: 4px; }
+
+  /* ───── dusk "game" scene, after settings_ui.rs draw_scene ───── */
+  .scene { position: relative; overflow: hidden; }
+  .scene svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* ───── shared frame for every image ───── */
+  .frame {
+    position: relative; overflow: hidden; border-radius: 28px;
+    background:
+      radial-gradient(900px 500px at 0% 0%, rgba(139,92,246,.22), transparent 60%),
+      radial-gradient(800px 500px at 100% 100%, rgba(34,211,238,.16), transparent 60%),
+      #0E1015;
+    border: 1px solid rgba(255,255,255,.08);
+  }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+  .grad-text { background: linear-gradient(90deg, #8B5CF6, #22D3EE); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .caption { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.55); letter-spacing: .02em; }
+  .caption b { color: #F2F4F8; font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.8); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<!-- ═════════ COVER 1280×560 ═════════ -->
+<div class="view" id="cover">
+  <div class="frame" style="width:1280px;height:560px;">
+    <div style="position:absolute;left:72px;top:0;bottom:0;width:470px;display:flex;flex-direction:column;justify-content:center;">
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:26px;">
+        <img src="../icon.png" width="60" height="60" style="border-radius:14px;box-shadow:0 8px 24px rgba(139,92,246,.35)">
+        <div class="eyebrow">Windows 10 &amp; 11 overlay</div>
+      </div>
+      <div style="font-size:72px;font-weight:700;letter-spacing:-.025em;line-height:1;">FPS <span class="grad-text">Viewer</span></div>
+      <div style="font-size:21px;line-height:1.5;color:rgba(255,255,255,.7);margin:22px 0 32px;max-width:440px;">
+        Accurate frame rate, CPU and memory in a small glassy card. No injection, no bloat.
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;">
+        <span class="chip"><i style="background:#34D399"></i>Anti-cheat safe</span>
+        <span class="chip"><i style="background:#22D3EE"></i>DX9–12 · Vulkan · OpenGL</span>
+        <span class="chip"><i style="background:#8B5CF6"></i>~0.5 MB</span>
+      </div>
+    </div>
+    <div class="scene" data-scene style="position:absolute;right:56px;top:56px;width:640px;height:448px;border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.1);">
+      <div data-card="detailed" data-theme="0" data-fps="144" data-app="Starfall Drift" style="position:absolute;right:20px;top:20px;--k:1.5"></div>
+      <div data-card="compact" data-theme="0" data-fps="144" style="position:absolute;left:20px;bottom:20px;--k:1.25"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════ STYLES 1280×520 ═════════ -->
+<div class="view" id="styles">
+  <div class="frame" style="width:1280px;height:520px;padding:48px 56px;">
+    <div class="eyebrow" style="margin-bottom:10px;">Three styles · <span style="color:rgba(255,255,255,.8)">Alt+Shift+S</span> to switch</div>
+    <div style="font-size:34px;font-weight:700;letter-spacing:-.02em;margin-bottom:34px;">As much or as little as you want to see</div>
+    <div style="display:flex;gap:28px;align-items:stretch;height:310px;">
+      <div style="flex:1;display:flex;flex-direction:column;gap:14px;">
+        <div class="scene" data-scene data-dim style="flex:1;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.08);">
+          <div data-card="minimal" data-theme="0" data-fps="141" style="position:absolute;left:18px;top:18px;--k:1.7"></div>
+        </div>
+        <div class="caption"><b>Minimal</b> &nbsp;·&nbsp; FPS, nothing else</div>
+      </div>
+      <div style="flex:1.25;display:flex;flex-direction:column;gap:14px;">
+        <div class="scene" data-scene data-dim style="flex:1;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.08);">
+          <div data-card="compact" data-theme="0" data-fps="141" style="position:absolute;left:18px;top:18px;--k:1.45"></div>
+        </div>
+        <div class="caption"><b>Compact</b> &nbsp;·&nbsp; FPS, CPU and RAM on one line</div>
+      </div>
+      <div style="flex:1.1;display:flex;flex-direction:column;gap:14px;">
+        <div class="scene" data-scene data-dim style="flex:1;border-radius:18px;box-shadow:0 0 0 1px rgba(255,255,255,.08);">
+          <div data-card="detailed" data-theme="0" data-fps="141" data-app="Starfall Drift" style="position:absolute;left:18px;top:18px;--k:1.12"></div>
+        </div>
+        <div class="caption"><b>Detailed</b> &nbsp;·&nbsp; plus game name and frame-time graph</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════ COLORS 1280×400 ═════════ -->
+<div class="view" id="colors">
+  <div class="frame" style="width:1280px;height:340px;padding:48px 56px;">
+    <div class="eyebrow" style="margin-bottom:10px;">Colors that mean something</div>
+    <div style="font-size:34px;font-weight:700;letter-spacing:-.02em;margin-bottom:40px;">Know how a game runs without reading a number</div>
+    <div style="display:flex;gap:28px;">
+      <div style="flex:1;">
+        <div data-card="compact" data-theme="0" data-fps="138" data-cpu="41" data-ram="9.1" style="--k:1.3"></div>
+        <div class="caption" style="margin-top:22px;"><b style="color:#34D399">Smooth</b> &nbsp;·&nbsp; 90 % of target or better</div>
+      </div>
+      <div style="flex:1;">
+        <div data-card="compact" data-theme="0" data-fps="94" data-cpu="79" data-ram="11.8" style="--k:1.3"></div>
+        <div class="caption" style="margin-top:22px;"><b style="color:#FBBF24">Holding up</b> &nbsp;·&nbsp; 50–90 %, CPU getting busy</div>
+      </div>
+      <div style="flex:1;">
+        <div data-card="compact" data-theme="0" data-fps="47" data-cpu="96" data-ram="14.7" style="--k:1.3"></div>
+        <div class="caption" style="margin-top:22px;"><b style="color:#FB7185">Struggling</b> &nbsp;·&nbsp; below half, nearly maxed out</div>
+      </div>
+    </div>
+    <div class="caption" style="position:absolute;left:56px;bottom:30px;color:rgba(255,255,255,.4);">Target: 144 Hz monitor (Auto). CPU and RAM turn amber at 75 % and red at 90 %.</div>
+  </div>
+</div>
+
+<!-- ═════════ THEMES 1280×460 ═════════ -->
+<div class="view" id="themes">
+  <div class="frame" style="width:1280px;height:460px;padding:48px 56px;">
+    <div class="eyebrow" style="margin-bottom:10px;">Five accent themes</div>
+    <div style="font-size:34px;font-weight:700;letter-spacing:-.02em;margin-bottom:36px;">Match it to your setup</div>
+    <div style="display:flex;justify-content:space-between;">
+      <div data-theme-col="0"></div><div data-theme-col="1"></div><div data-theme-col="2"></div><div data-theme-col="3"></div><div data-theme-col="4"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const THEMES = [
+  { name: "Aurora", from: "#8B5CF6", to: "#22D3EE" },
+  { name: "Mint",   from: "#10B981", to: "#A7F3D0" },
+  { name: "Sunset", from: "#FB7185", to: "#FDBA74" },
+  { name: "Ocean",  from: "#3B82F6", to: "#67E8F9" },
+  { name: "Mono",   from: "#E5E7EB", to: "#9CA3AF" },
+];
+const GOOD = "#34D399", OK = "#FBBF24", BAD = "#FB7185";
+const TARGET_FPS = 144, RAM_TOTAL = 16;
+
+const fpsColor = f => { const r = f / TARGET_FPS; return r >= .9 ? GOOD : r >= .5 ? OK : BAD; };
+const loadColor = l => l >= .9 ? BAD : l >= .75 ? OK : GOOD;
+const loadValue = l => l >= .75 ? loadColor(l) : "var(--value)";
+const grad = t => `linear-gradient(90deg, ${t.from}, ${t.to})`;
+
+// Deterministic frame times around the target, with a few stutters.
+function frames(fps, seed) {
+  let s = seed * 9301 + 49297;
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const base = 1000 / fps, out = [];
+  for (let i = 0; i < 90; i++) {
+    let v = base * (0.92 + rnd() * 0.16) + Math.sin(i / 7) * base * 0.04;
+    if (i === 23 || i === 61) v = base * 2.6 + rnd() * base;
+    if (i === 62) v = base * 1.4;
+    if (i === 78) v = base * 2.2;
+    out.push(v);
+  }
+  return out;
+}
+
+// Mirrors draw_graph() in overlay_draw.rs.
+function graphSvg(s, targetMs, accent, id) {
+  const W = 198, H = 34, n = s.length;
+  const peak = Math.max(...s), max = Math.max(targetMs * 1.6, peak * 1.12);
+  const y = v => H - 1 - Math.min(Math.max(v / max, 0), 1) * (H - 3);
+  const step = W / (n - 1);
+  const pts = s.map((v, i) => `${(i * step).toFixed(2)},${y(v).toFixed(2)}`);
+  let dots = "";
+  s.forEach((v, i) => {
+    if (v > targetMs * 2 && (i === 0 || v >= s[i - 1]) && (i === n - 1 || v >= s[i + 1]))
+      dots += `<circle cx="${i * step}" cy="${y(v)}" r="2" fill="${BAD}"/>`;
+  });
+  const ty = y(targetMs);
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+    <defs><linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${accent}" stop-opacity=".33"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></linearGradient></defs>
+    <line x1="0" y1="${H - .5}" x2="${W}" y2="${H - .5}" stroke="rgba(255,255,255,.1)"/>
+    <polygon points="0,${H} ${pts.join(" ")} ${W},${H}" fill="url(#g${id})"/>
+    <line x1="0" y1="${ty}" x2="${W}" y2="${ty}" stroke="rgba(255,255,255,.25)" stroke-dasharray="3 3"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="${accent}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}</svg>`;
+}
+
+let uid = 0;
+function card(el) {
+  const kind = el.dataset.card, t = THEMES[+el.dataset.theme || 0];
+  const fps = +el.dataset.fps, cpu = +(el.dataset.cpu || 34), ram = +(el.dataset.ram || 9.1);
+  const ft = (1000 / fps).toFixed(1), fc = fpsColor(fps);
+  const cl = cpu / 100, rl = ram / RAM_TOTAL;
+  const thin = " ";
+  let html;
+  if (kind === "detailed") {
+    html = `<div class="card detailed">
+      <div class="app"><span class="dot" style="background:${grad(t)}"></span><span class="name">${el.dataset.app || "Starfall Drift"}</span><span class="src">DX</span></div>
+      <div class="hero"><span><span class="num fps" style="color:${fc}">${fps}</span><span class="lbl">FPS</span></span>
+        <span class="num ft">${ft}<span class="unit">${thin}ms</span></span></div>
+      <div class="rule"></div>
+      <div class="sys">
+        <div class="col"><div class="lbl">CPU</div><div class="num v" style="color:${loadValue(cl)}">${cpu}<span class="unit">%</span></div>
+          <div class="bar"><i style="width:${cpu}%;background:${loadColor(cl)}"></i></div></div>
+        <div class="col"><div class="lbl">RAM</div><div class="num v" style="color:${loadValue(rl)}">${ram.toFixed(1)}<span class="unit">${thin}/${thin}${RAM_TOTAL}${thin}GB</span></div>
+          <div class="bar"><i style="width:${rl * 100}%;background:${loadColor(rl)}"></i></div></div>
+      </div>
+      <div class="legend"><span class="sp">LAST 4 SECONDS</span><span class="dash"></span>TARGET<span class="red"></span>SPIKE</div>
+      ${graphSvg(frames(fps, fps + (+el.dataset.theme || 0)), 1000 / TARGET_FPS, t.to, uid++)}
+    </div>`;
+  } else if (kind === "compact") {
+    html = `<div class="card compact">
+      <span class="dot" style="background:${grad(t)}"></span>
+      <span class="m"><span class="num f" style="color:${fc}">${fps}</span><span class="lbl lf">FPS</span></span>
+      <span class="sep"></span>
+      <span class="m"><span class="num s" style="color:${loadValue(cl)}">${cpu}<span class="unit">%</span></span><span class="lbl ls">CPU</span></span>
+      <span class="sep"></span>
+      <span class="m"><span class="num s" style="color:${loadValue(rl)}">${ram.toFixed(1)}<span class="unit">${thin}/${thin}${RAM_TOTAL}${thin}GB</span></span><span class="lbl ls">RAM</span></span>
+    </div>`;
+  } else {
+    html = `<div class="card minimal"><span class="dot" style="background:${fc}"></span><span class="num f">${fps}</span><span class="lbl">FPS</span></div>`;
+  }
+  el.innerHTML = html;
+  const c = el.firstElementChild, k = parseFloat(getComputedStyle(el).getPropertyValue("--k")) || 1;
+  c.style.transform = `scale(${k})`;
+  // Reserve the scaled size so layout (and right/bottom anchoring) is correct.
+  el.style.width = c.offsetWidth * k + "px";
+  el.style.height = c.offsetHeight * k + "px";
+}
+
+// Dusk landscape after draw_scene() in settings_ui.rs, drawn UniformToFill in a 320×180 box.
+let sid = 0;
+function scene(el) {
+  const n = sid++;
+  const svg = `<svg class="bg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sky${n}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#140B2E"/><stop offset=".45" stop-color="#3B1856"/><stop offset=".78" stop-color="#B2456E"/><stop offset="1" stop-color="#F08A5D"/></linearGradient>
+      <radialGradient id="sun${n}"><stop offset="0" stop-color="#FFF1D0"/><stop offset=".55" stop-color="#FFC58A"/><stop offset="1" stop-color="#FF9E6B" stop-opacity="0"/></radialGradient>
+      <linearGradient id="shade${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset=".4" stop-color="#000" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="320" height="180" fill="url(#sky${n})"/>
+    ${[[34,22,.8],[92,40,.6],[150,16,.9],[198,34,.6],[262,20,.8],[300,48,.6],[120,58,.5],[60,64,.5],[240,60,.5]].map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(255,255,255,.35)"/>`).join("")}
+    <circle cx="224" cy="122" r="34" fill="url(#sun${n})"/>
+    <path d="M0 132 L38 112 L70 124 L112 98 L150 118 L186 104 L222 122 L262 100 L298 116 L320 108 L320 180 L0 180Z" fill="#4A1E5E"/>
+    <path d="M0 146 L30 134 L64 144 L104 124 L140 140 L178 128 L214 142 L252 126 L290 140 L320 132 L320 180 L0 180Z" fill="#2A1240"/>
+    <path d="M0 160 L44 150 L86 158 L128 146 L170 156 L212 148 L256 158 L292 150 L320 156 L320 180 L0 180Z" fill="#150A22"/>
+    ${el.hasAttribute("data-dim") ? `<rect width="320" height="180" fill="url(#shade${n})"/>` : ""}
+  </svg>`;
+  el.insertAdjacentHTML("afterbegin", svg);
+}
+
+document.querySelectorAll("[data-theme-col]").forEach(col => {
+  const i = +col.dataset.themeCol, t = THEMES[i];
+  col.innerHTML = `<div data-card="detailed" data-theme="${i}" data-fps="${[144,139,165,138,141][i]}" data-app="${["Starfall Drift","Ironvale","Neon Circuit","Tidebreak","Hollow Peak"][i]}" style="--k:.94"></div>
+    <div class="caption" style="margin-top:18px;display:flex;align-items:center;gap:9px;">
+      <span style="width:22px;height:8px;border-radius:4px;background:${grad(t)}"></span><b>${t.name}</b></div>`;
+});
+
+const view = new URLSearchParams(location.search).get("v") || "cover";
+document.getElementById(view).classList.add("on");
+document.querySelectorAll("[data-scene]").forEach(scene);
+document.fonts.ready.then(() => document.querySelectorAll("[data-card]").forEach(card));
+</script>
+</body>
+</html>

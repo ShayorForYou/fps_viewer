@@ -2,6 +2,11 @@
 
 All notable changes to FPS Viewer. Each release's notes on GitHub come from its section here.
 
+## [Unreleased]
+
+### Changed
+
+- **Easier-to-read overlay.** Labels are brighter. The Detailed card shows CPU and RAM in two aligned columns, each with a load bar that turns green, amber or red, and shows the frame time in ms next to the FPS. In the Compact card, CPU and RAM turn amber at 75% load and red at 90%. All load colors follow the *Color by performance* setting.
 ## [1.0.0] - 2026-11-18
 
 The first release of FPS Viewer, rebuilt from the ground up in Rust as a single ~0.5 MB app.
