@@ -1,6 +1,6 @@
 # Publishes a GitHub Release whenever the production branch moves.
 #
-#   1. bump `version` in fps-viewer-rs/Cargo.toml and add a "## [x.y.z]" section to CHANGELOG.md
+#   1. bump `version` in Cargo.toml and add a "## [x.y.z]" section to CHANGELOG.md
 #   2. merge main into production and push
 #
 # The run builds on Windows, packages the portable exe and the installer, tags the commit
@@ -26,7 +26,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: fps-viewer-rs
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,14 +36,14 @@ jobs:
         run: |
           $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           if (git tag --list "v$v") {
-            throw "v$v is already released. Bump 'version' in fps-viewer-rs/Cargo.toml (and add it to CHANGELOG.md) before pushing to production."
+            throw "v$v is already released. Bump 'version' in Cargo.toml (and add it to CHANGELOG.md) before pushing to production."
           }
           "version=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
 
       - name: Release notes
         run: |
           $v = '${{ steps.ver.outputs.version }}'
-          $lines = Get-Content ../CHANGELOG.md
+          $lines = Get-Content CHANGELOG.md
           $start = ($lines | Select-String -Pattern "^## \[$([regex]::Escape($v))\]" | Select-Object -First 1).LineNumber
           if (-not $start) { throw "CHANGELOG.md has no '## [$v]' section." }
           $body = @()
@@ -71,8 +70,6 @@ jobs:
           targets: x86_64-pc-windows-msvc
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: fps-viewer-rs
 
       - name: Build
         run: cargo build --release --locked --target x86_64-pc-windows-msvc
@@ -89,10 +86,10 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
           name: FPS Viewer ${{ steps.ver.outputs.version }}
-          body_path: fps-viewer-rs/dist/RELEASE_NOTES.md
+          body_path: dist/RELEASE_NOTES.md
           make_latest: true
           fail_on_unmatched_files: true
           files: |
-            fps-viewer-rs/dist/FpsViewer-Setup-x64.exe
-            fps-viewer-rs/dist/FpsViewer-x64.exe
-            fps-viewer-rs/dist/SHA256SUMS.txt
+            dist/FpsViewer-Setup-x64.exe
+            dist/FpsViewer-x64.exe
+            dist/SHA256SUMS.txt

@@ -140,14 +140,62 @@ Settings and a small diagnostics log live in `%APPDATA%\FpsViewer`. Uninstall th
 
 ## Build from source
 
-FPS Viewer is written in Rust against the Win32 APIs: Direct2D, DirectWrite and ETW. It can be built on Windows, or cross-compiled from macOS and Linux:
+FPS Viewer is written in Rust against the Win32 APIs (Direct2D, DirectWrite and ETW) using Microsoft's `windows` crate. The C runtime is linked statically, so the exe needs nothing but Windows.
 
-```bash
-cd fps-viewer-rs
-./release.sh --unsigned      # → dist/FpsViewer-x64.exe, dist/FpsViewer-Setup-x64.exe, SHA256SUMS.txt
+### On Windows
+
+Install [Rust](https://rustup.rs) and the *Visual Studio Build Tools* (workload "Desktop development with C++"), then:
+
+```powershell
+cargo build --release                # → target\release\FpsViewer.exe
+.\installer\package.ps1              # → dist\: portable exe, installer, SHA256SUMS.txt (needs NSIS)
 ```
 
-See [`fps-viewer-rs/README.md`](fps-viewer-rs/README.md) for the toolchain setup, the code layout and performance notes.
+### From macOS or Linux (cross-compile)
+
+```bash
+brew install rustup llvm lld makensis   # or your distro's equivalents
+rustup-init -y
+rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+cargo install cargo-xwin --locked       # fetches the MSVC CRT + Windows SDK libs on first use
+
+./release.sh --unsigned                 # → dist/FpsViewer-x64.exe, dist/FpsViewer-Setup-x64.exe, SHA256SUMS.txt
+cargo xwin build --release --target aarch64-pc-windows-msvc   # ARM64 build, exe only
+```
+
+`build.rs` compiles `assets/app.rc` (icon, manifest, version info) with `rc.exe` from the Windows SDK or `llvm-rc` (Homebrew's LLVM is found automatically; otherwise set `RC=/path/to/llvm-rc`).
+
+### Elevation and command line
+
+Real-time ETW sessions need administrator rights. The manifest is `asInvoker` and `main.rs` elevates on start: an exe under Program Files runs the **FPS Viewer Launcher** scheduled task (no UAC prompt); anywhere else it relaunches itself with `runas`. The scheduled tasks are only registered for an exe under Program Files, where non-admins can't replace the file.
+
+| Flag | |
+|---|---|
+| `--background` | Start silently to the tray (used by *Start with Windows*) |
+| `--install [--startup \| --no-startup]` | Register the launch task and set *Start with Windows* (installer) |
+| `--uninstall` | Remove both scheduled tasks (uninstaller) |
+
+### Code layout
+
+```
+src/
+├─ main.rs          Entry point, elevation hand-off, installer command line, single-instance guard
+├─ app.rs           App state, message loop, hotkeys, focus tracking, power/display events
+├─ etw.rs           ETW real-time session; kernel-filtered present events; lock-light callback
+├─ stats.rs         FPS, frame time, graph buckets (no allocations per update)
+├─ overlay.rs       Click-through layered window, software-rendered (never touches the game's GPU)
+├─ overlay_draw.rs  The three overlay styles + frame-time graph (shared with the settings preview)
+├─ settings_ui.rs   Mica settings window: cards, toggles, segments, sliders, live preview
+├─ gfx.rs           Direct2D/DirectWrite helpers, fonts, brush caches
+├─ tray.rs          Tray icon + native dark context menu
+├─ settings.rs      Settings model + JSON file
+├─ sys.rs           Process names, monitors, CPU/RAM load, EcoQoS, working-set trim, startup task
+└─ util.rs          Strings, QPC clock, log file, window-class helpers
+installer/
+├─ FpsViewer.nsi    NSIS installer: Program Files, Start menu, Apps entry, scheduled tasks
+└─ package.ps1      Windows/CI packaging (portable exe + installer + checksums)
+release.sh          macOS/Linux build + package (+ optional test signing)
+```
 
 ### Branches and releases
 
@@ -158,6 +206,6 @@ See [`fps-viewer-rs/README.md`](fps-viewer-rs/README.md) for the toolchain setup
 
 To ship a new version:
 
-1. Bump `version` in `fps-viewer-rs/Cargo.toml`. The exe's version info and the installer pick it up automatically.
+1. Bump `version` in `Cargo.toml`. The exe's version info and the installer pick it up automatically.
 2. Add a `## [x.y.z] - date` section to `CHANGELOG.md`.
 3. Merge `main` into `production` and push. The release appears as `vX.Y.Z` a few minutes later.

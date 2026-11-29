@@ -21,7 +21,6 @@ jobs:
     defaults:
       run:
         shell: pwsh
-        working-directory: fps-viewer-rs
     steps:
       - uses: actions/checkout@v4
 
@@ -31,8 +30,6 @@ jobs:
           components: clippy
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: fps-viewer-rs
 
       - name: Clippy
         run: cargo clippy --release --locked --target x86_64-pc-windows-msvc
@@ -51,7 +48,7 @@ jobs:
         with:
           name: FpsViewer-${{ steps.pkg.outputs.version }}-${{ github.sha }}
           path: |
-            fps-viewer-rs/dist/FpsViewer-x64.exe
-            fps-viewer-rs/dist/FpsViewer-Setup-x64.exe
-            fps-viewer-rs/dist/SHA256SUMS.txt
+            dist/FpsViewer-x64.exe
+            dist/FpsViewer-Setup-x64.exe
+            dist/SHA256SUMS.txt
           retention-days: 14
